@@ -1,0 +1,24 @@
+# 训练实验配置，由 train.py 读取；启动时可传其他配置文件做对照实验：
+# python train.py            # 使用默认配置
+# python train.py cfg/xx.yaml
+train:
+  max_episode: 50001    # 总训练轮数上限
+  max_steps: 800        # 单局最大步数（超时即结束）
+  start_episode: 0      # 起始轮次（无 checkpoint 时生效，续训时以 ckpt 的 episode_id 为准）
+  save_interval: 100    # 每多少轮执行一次保存 / 评估 / 绘图
+  eval_episodes: 20     # 每次评估的对局数（best.pt 的选择依据）
+  vf_coef: 0.5          # 价值函数损失系数
+  ent_coef: 0.01        # 熵损失系数
+  gamma: 0.999          # 折扣因子
+
+optimizer:
+  lr: 5.0e-5            # 学习率, 注意保留小数点写法 5.0e-5，PyYAML 会把 5e-5 解析成字符串
+  max_grad_norm: 0.5    # 最大梯度范数（clip）
+  max_kl: 0.01          # PPO 策略更新时的最大 KL 散度（clip）
+
+scheduler:
+  type: 'WarmupCosineAnnealing'  # 学习率调度器类型
+  milestones: [10000, 20000, 30000]  # 学习率衰减里程碑轮次
+  gamma: 0.1            # 学习率衰减因子
+  warmup_epochs: 500    # 预热轮数（初始学习率线性增长到 lr）
+  min_lr_ratio: 0.05   # 最小学习率占比（最终 lr = min_lr_ratio * lr）
