@@ -1,4 +1,4 @@
-# RocketRecyclingV1
+# RocketRecycling
 
 基于 A2C (Advantage Actor-Critic) 强化学习算法的 2D 火箭回收控制 Demo。
 
