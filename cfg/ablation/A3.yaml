@@ -1,0 +1,18 @@
+# 消融实验 A3：优势归一化 off -> on（actor 用的 adv 归到 O(1)，critic 仍原始 TD）
+# 由 ablation.py 生成；base：default.yaml，唯一差异：train.normalize_advantage: False -> True
+# 假设：合理化 actor/critic 配比并让熵探索自然生效，加速/稳定中期收敛
+train:
+  max_episode: 50000
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  normalize_advantage: true
+  gamma: 0.999
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01

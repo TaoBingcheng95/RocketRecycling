@@ -1,24 +1,35 @@
 # 训练实验配置，由 train.py 读取；启动时可传其他配置文件做对照实验：
 # python train.py            # 使用默认配置
 # python train.py cfg/xx.yaml
+# 各取值的来历与实测判据见 doc/ablation_and_training_optimization.md
 train:
-  max_episode: 50001    # 总训练轮数上限
+  max_episode: 25000    # 外层 episode 上限（= 更新批次数），与 n_envs 等数据量耦合：
+                        # n_envs=2 时 25000×2=50000 env-episode，lr 沿 env-episode 轴退火，
+                        # 改 n_envs 必须按 50000/K 同步改这里
   max_steps: 800        # 单局最大步数（超时即结束）
   start_episode: 0      # 起始轮次（无 checkpoint 时生效，续训时以 ckpt 的 episode_id 为准）
   save_interval: 100    # 每多少轮执行一次保存 / 评估 / 绘图
   eval_episodes: 20     # 每次评估的对局数（best.pt 的选择依据）
   vf_coef: 0.5          # 价值函数损失系数
   ent_coef: 0.01        # 熵损失系数
+  normalize_advantage: false  # 优势归一化开关：false=actor 直接用原始优势量级；
+                        # true=把 actor 用的优势归一到 O(1)（critic 仍用原始 TD 误差）
   gamma: 0.999          # 折扣因子
+  n_envs: 2             # 每个 episode 并行的独立环境数（CLI --n-envs 可覆盖）：
+                        # K 条轨迹拼接后一次 update，改这里须按 50000/K 同步 max_episode
+  rollout_mode: batched # 采样前向方式（CLI --rollout-mode 可覆盖）：
+                        # batched=K 个 live env 堆一次 forward（仅 n_envs>1 生效）；
+                        # sequential=逐 env get_action，单环境跑法为 --n-envs 1 --rollout-mode sequential
+
+reward:
+  x_weight: 0.1       # _reward() 横向通道 (1 - |x|/300) 的逐步塑形权重，默认 0.1。
+                      # 只改塑形权重、不改环境转移与终态判定条款，故 REWARD_VERSION 仍为 1；
+                      # y 通道 0.05、姿态台阶 0.1、四条终态判定条款有意不进 cfg。
+                      # 本键缺失时 train.py 按 0.1 处理；改值续训会被 validate_resume 拦下。
 
 optimizer:
-  lr: 5.0e-5            # 学习率, 注意保留小数点写法 5.0e-5，PyYAML 会把 5e-5 解析成字符串
-  max_grad_norm: 0.5    # 最大梯度范数（clip）
-  max_kl: 0.01          # PPO 策略更新时的最大 KL 散度（clip）
+  lr: 2.0e-4            # 学习率峰值, 注意保留小数点写法 2.0e-4，PyYAML 会把 2e-4 解析成字符串
 
 scheduler:
-  type: 'WarmupCosineAnnealing'  # 学习率调度器类型
-  milestones: [10000, 20000, 30000]  # 学习率衰减里程碑轮次
-  gamma: 0.1            # 学习率衰减因子
-  warmup_epochs: 500    # 预热轮数（初始学习率线性增长到 lr）
-  min_lr_ratio: 0.05   # 最小学习率占比（最终 lr = min_lr_ratio * lr）
+  warmup_epochs: 500    # 预热轮数（初始学习率线性增长到 lr），按外层 episode 计
+  min_lr_ratio: 0.01   # 最小学习率占比（最终 lr = min_lr_ratio * lr），退火地板为峰值的 1%

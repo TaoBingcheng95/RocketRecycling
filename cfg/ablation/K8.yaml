@@ -1,0 +1,21 @@
+# 消融实验 K8：K=8 batched rollout 扫参（n_envs 4 -> 8，等数据量 max_episode 6250）
+# 由 ablation.py 生成；base：default.yaml（结构性改动，非单变量）
+# 差异键：train.rollout_mode: batched -> batched；train.n_envs: 4 -> 8；train.max_episode: 12500 -> 6250
+# 假设：更高并行：更少 update 步、更大 forward → 墙钟或续降但终值有因更新数不足回落的风险
+train:
+  max_episode: 6250
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  normalize_advantage: false
+  gamma: 0.999
+  n_envs: 8
+  rollout_mode: batched
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01

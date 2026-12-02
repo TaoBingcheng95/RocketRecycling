@@ -1,0 +1,17 @@
+# 消融实验 A1b：A1(2e-4) 峰值 + 退火尾部 5% -> 1%
+# 由 ablation.py 生成；base：A1.yaml，唯一差异：scheduler.min_lr_ratio: 0.05 -> 0.01
+# 假设：更深尾部退火能同时保住早程速度与末期稳定（训练窗 landing ≥85%）
+train:
+  max_episode: 50000
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  gamma: 0.999
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01

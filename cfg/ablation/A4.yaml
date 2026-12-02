@@ -1,0 +1,17 @@
+# 消融实验 A4：熵系数 0.01 -> 1e2（与优势量级对齐，不做归一化）
+# 由 ablation.py 生成；base：default.yaml，唯一差异：train.ent_coef: 0.01 -> 100.0
+# 假设：激活被淹没的熵探索可加速中期收敛
+train:
+  max_episode: 50000
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 100.0
+  gamma: 0.999
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01

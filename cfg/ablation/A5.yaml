@@ -1,0 +1,21 @@
+# 消融实验 A5：A5 batched rollout：K 个 live env 堆一次 forward（rollout_mode=batched, n_envs=4）
+# 由 ablation.py 生成；base：default.yaml（结构性改动，非单变量）
+# 差异键：train.rollout_mode: sequential -> batched；train.n_envs: 1 -> 4；train.max_episode: 50000 -> 12500
+# 假设：forward batching 省 K 次小算子调度开销，等数据量下墙钟明显缩短（micro-benchmark 实测 seq=0.5548 vs batch=0.2244 ms/env-step，加速 2.47×）
+train:
+  max_episode: 12500
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  normalize_advantage: false
+  gamma: 0.999
+  n_envs: 4
+  rollout_mode: batched
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01

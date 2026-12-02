@@ -1,0 +1,23 @@
+# 消融实验 F1s123：F1（x_weight=0.3）的 seed=123 复现，与 F1 同配置、唯一差异 seed
+# 由 ablation.py 生成；base：F1.yaml（同配置复现，唯一差异是 --seed=123，不是新变量）
+# 键值：reward.x_weight: 0.3 -> 0.3
+# 假设：若 K2s123 的 far 崩盘（11/68）被修复，才说明瓶颈是横向权重而非控制能力
+train:
+  max_episode: 25000
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  normalize_advantage: false
+  gamma: 0.999
+  n_envs: 2
+  rollout_mode: batched
+reward:
+  x_weight: 0.3
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01

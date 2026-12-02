@@ -1,0 +1,21 @@
+# 消融实验 K2s123：K=2 batched rollout 的 seed=123 复现（与 K2 臂同配置）
+# 由 ablation.py 生成；base：K2.yaml（同配置复现，唯一差异是 --seed=123，不是新变量）
+# 键值：train.rollout_mode: batched -> batched；train.n_envs: 2 -> 2；train.max_episode: 25000 -> 25000
+# 假设：同上：三个 seed 一起看 K=2 的 deterministic landing 分布宽度
+train:
+  max_episode: 25000
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  normalize_advantage: false
+  gamma: 0.999
+  n_envs: 2
+  rollout_mode: batched
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01

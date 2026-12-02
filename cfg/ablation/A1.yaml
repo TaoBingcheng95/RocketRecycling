@@ -1,0 +1,17 @@
+# 消融实验 A1：峰值 lr 5e-5 -> 2e-4
+# 由 ablation.py 生成；与 default.yaml 唯一差异：optimizer.lr: 5e-05 -> 0.0002
+# 假设：前 15k 局 landing 爬升显著快于对照
+train:
+  max_episode: 50000
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  gamma: 0.999
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.05

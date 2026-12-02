@@ -5,6 +5,20 @@ import matplotlib.patches as patches
 from scipy.spatial.transform import Rotation
 
 
+# 奖励与终态判定语义版本；修改 _reward/_is_landed/_is_crashed 的含义时需递增。
+REWARD_VERSION = 1
+
+# 触地速度模长上限 (m/s)：触地（y <= H/2）时 v >= 该值判 crash，v < 该值才可能判 landing。
+# 注意 v 是 np.hypot(vx, vy) 的合速度，不是分量——两个分量各自小于该值仍可能超限。
+# 提取为模块常量供 inference 复用，数值与原字面量一致，判定语义未变（故不递增 REWARD_VERSION）。
+LANDING_SPEED_LIMIT = 15.0
+
+# 触地姿态角 / 角速度上限 (rad)：同为触地（y <= H/2）类判定条款。
+# 同样从 _is_landed/_is_crashed 内的字面量 np.deg2rad(10) 等价提取，供 inference 的
+# 余量清单复用，判定语义未变（故不递增 REWARD_VERSION）。
+LANDING_THETA_LIMIT = np.deg2rad(10)      # 箭体倾角上限
+LANDING_VTHETA_LIMIT = np.deg2rad(10)     # 箭体角速度上限
+
 
 def pose_matrix(tx=0, ty=0, rz=0):
     """生成 2D 齐次变换矩阵：平移(tx,ty) + 绕 z 轴旋转(rz)"""
@@ -21,7 +35,7 @@ class Rocket(object):
     使用物理模型模拟火箭运动，支持离散动作空间（推力大小×喷嘴角度）
     目标：成功着陆在指定区域（速度低、姿态接近垂直）
     """
-    def __init__(self, max_steps):
+    def __init__(self, max_steps, x_weight=0.1):
         self.g = 9.8           # 重力加速度 (m/s²)
         self.H = 50            # 火箭高度 (米)
         self.I = self.H**2/12  # 转动惯量（细长杆近似）
@@ -39,6 +53,11 @@ class Rocket(object):
         
         self.max_steps = max_steps # 最大步数（超时即结束）
         self.step_id = 0           # 当前步数
+
+        # 横向稠密奖励权重：从 _reward() 的字面量 0.1 等价提取，默认值与既往实现逐位一致。
+        # 只改塑形权重、不改环境转移与终态判定条款，故 REWARD_VERSION 仍为 1；
+        # 进 cfg 的缘由与 F1 消融臂取值 0.3 见 doc §9。
+        self.x_weight = x_weight
 
         # 初始化状态、动作表
         self.state = self._random_state()
@@ -97,10 +116,10 @@ class Rocket(object):
         # 越界（水平 x / 高度 y） 或 触地失败（速度快 / 偏离目标 / 姿态角或角速度过大）
         return (y >= self.y_max - self.H/2) \
                 or (x <= self.x_min) or (x >= self.x_max) \
-                or (y <= self.H/2 and v >= 15) \
+                or (y <= self.H/2 and v >= LANDING_SPEED_LIMIT) \
                 or (y <= self.H/2 and abs(x) >= self.target_r) \
-                or (y <= self.H/2 and abs(theta) >= np.deg2rad(10)) \
-                or (y <= self.H/2 and abs(vtheta) >= np.deg2rad(10))
+                or (y <= self.H/2 and abs(theta) >= LANDING_THETA_LIMIT) \
+                or (y <= self.H/2 and abs(vtheta) >= LANDING_VTHETA_LIMIT)
 
     def _is_landed(self, state):
         """判断是否成功着陆（速度低、在目标区内、姿态接近垂直）"""
@@ -108,20 +127,46 @@ class Rocket(object):
         vx, vy, vtheta = state['vx'], state['vy'], state['vtheta']
         v = np.hypot(vx, vy)
         # 触地 & 速度小 & 在目标范围内 & 角度小（竖直）& 角速度小
-        return (y <= self.H/2) and (v < 15) \
+        return (y <= self.H/2) and (v < LANDING_SPEED_LIMIT) \
                and (abs(x) < self.target_r) \
-               and (abs(theta) < np.deg2rad(10)) \
-               and (abs(vtheta) < np.deg2rad(10))
+               and (abs(theta) < LANDING_THETA_LIMIT) \
+               and (abs(vtheta) < LANDING_VTHETA_LIMIT)
+
+    def touchdown_report(self, state=None):
+        """触地类判定条款的余量清单（只供复盘打印，不参与判定与环境转移）。
+
+        返回 {'touchdown': 是否已触地, 'clauses': [(标签, 实测值, 阈值, 是否满足), ...]}，
+        实测值与阈值均取展示友好的度 / 米 / 米每秒。四条条款与 _is_landed/_is_crashed
+        共用同一批模块常量，因此打印口径不会与判定口径漂移；越界类条款（x/y 飞出仿真
+        范围）不在此列，直接看 x、y 即可。
+        """
+        s = self.state if state is None else state
+        v = float(np.hypot(s['vx'], s['vy']))
+        theta = abs(float(np.rad2deg(s['theta'])))
+        vtheta = abs(float(np.rad2deg(s['vtheta'])))
+        x_off = abs(float(s['x']))
+        theta_limit = float(np.rad2deg(LANDING_THETA_LIMIT))
+        vtheta_limit = float(np.rad2deg(LANDING_VTHETA_LIMIT))
+        return {
+            'touchdown': s['y'] <= self.H / 2,
+            'clauses': [
+                ('v', v, LANDING_SPEED_LIMIT, v < LANDING_SPEED_LIMIT),
+                ('theta', theta, theta_limit, theta < theta_limit),
+                ('vtheta', vtheta, vtheta_limit, vtheta < vtheta_limit),
+                ('x', x_off, float(self.target_r), x_off < self.target_r),
+            ],
+        }
 
     def _reward(self, state):
         """计算奖励：基础（距离+姿态奖励）+ 终态（着陆/撞毁奖励）"""
         x_range = self.x_max - self.x_min
         y_range = self.y_max - self.y_min
 
-        # 距离奖励（越接近目标越好）
+        # 距离奖励（越接近目标越好）；x 通道权重由 self.x_weight 控制（原字面量 0.1），
+        # y 通道 0.05 有意保持写死：F1 的单变量只动横向（doc §9.2）
         dist_normx = 2*abs(state['x'] - self.target_x) / x_range
         dist_normy = 2*abs(state['y'] - self.target_y) / y_range
-        dist_reward = 0.1*(1.0 - dist_normx) + 0.05*(1.0-dist_normy)
+        dist_reward = self.x_weight*(1.0 - dist_normx) + 0.05*(1.0-dist_normy)
 
         # 姿态奖励（越接近垂直越好）
         theta = state['theta']
@@ -136,7 +181,6 @@ class Rocket(object):
 
         # 终态奖励（着陆/撞毁时乘以剩余步数，鼓励早结束）
         v = np.hypot(state['vx'], state['vy'])
-        # remain = self.max_steps - self.step_id
         # remain 下限截断到 1：step_id 在 step() 中先自增再进入本函数，
         # 若恰在第 max_steps 步终结（超时、或最后一步着陆/撞毁），remain=0 会把
         # 终态奖励整体归零（着陆 bonus 一并丢失）。截断只影响该边界情形，
@@ -154,7 +198,6 @@ class Rocket(object):
         vx, vy = self.state['vx'], self.state['vy']
         theta, vtheta = self.state['theta'], self.state['vtheta']
         phi = self.state['phi']
-        # f = self.state['f'] # 推力加速度=推进力/火箭质量
 
         f, vphi = self.action_table[action] # 更新推力加速度和喷嘴角速度
 
@@ -216,7 +259,7 @@ class Rocket(object):
         x = x / self.state_scale
         return x
     
-    def render(self, window_name='env', wait_time=1, fig=None, ax=None): # 
+    def render(self, wait_time=1, fig=None, ax=None):
         """使用 matplotlib 渲染当前状态（目标、轨迹、火箭、火焰、文字信息）"""
         if fig is None:
             fig, ax = plt.subplots()

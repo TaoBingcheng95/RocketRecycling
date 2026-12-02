@@ -1,0 +1,22 @@
+# 消融实验 F1：横向塑形权重 reward.x_weight 0.1 -> 0.3（far 桶专项，其余逐键不变）
+# 由 ablation.py 生成；base：default.yaml，唯一差异：reward.x_weight: 0.1 -> 0.3
+# 假设：横向稠密信号弱于扶正是 far 崩盘主因；抬到 0.15/步后 far 桶 x 条款失败例数显著下降
+train:
+  max_episode: 25000
+  max_steps: 800
+  start_episode: 0
+  save_interval: 100
+  eval_episodes: 20
+  vf_coef: 0.5
+  ent_coef: 0.01
+  normalize_advantage: false
+  gamma: 0.999
+  n_envs: 2
+  rollout_mode: batched
+reward:
+  x_weight: 0.3
+optimizer:
+  lr: 0.0002
+scheduler:
+  warmup_epochs: 500
+  min_lr_ratio: 0.01
