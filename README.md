@@ -23,6 +23,7 @@
 ├── eval_ckpts.py            # 跨 ckpt deterministic 配对横评（固定状态集 + 分桶 + McNemar + 归因）
 ├── train.py                 # 训练入口
 ├── inference.py             # 推理与动画演示
+├── requirements.txt         # 依赖版本锁定（torch / numpy / scipy / matplotlib / PyYAML / tensorboard）
 └── README.md                # 项目说明文档
 ```
 
@@ -92,8 +93,10 @@
 ### 依赖
 
 ```bash
-pip install torch numpy scipy matplotlib pyyaml tensorboard
+pip install -r requirements.txt
 ```
+
+版本按本机 conda env `torchenv`（Python 3.13.18 / torch 2.14.1+cu130）实测锁定。需要 GPU 版 torch 时先按 requirements.txt 头部注释指定 PyTorch 索引；`==2.14.1` 已能匹配 `2.14.1+cu130`，不会覆盖本机 CUDA 构建。
 
 ### 测试
 

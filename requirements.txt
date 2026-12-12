@@ -1,0 +1,22 @@
+# RocketRecycling 依赖清单（train.py / inference.py / ablation.py / eval_ckpts.py / tests 共用一套环境）
+# 实测环境：conda env torchenv · Python 3.13.18 · torch 2.14.1+cu130（2026-12-12 核对）
+# 安装：pip install -r requirements.txt
+# GPU 版 torch 需指定 PyTorch 索引（其余包仍走默认源）：
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
+
+torch==2.14.1
+numpy==2.5.4
+scipy==1.18.1
+matplotlib==3.11.2
+PyYAML==6.0.3
+tensorboard==2.21.0
+
+# torch        策略网络与 A2C 更新（src/policy.py、train.py、eval_ckpts.py、inference.py）
+# numpy        状态向量与物理积分主体（src/rocket.py 及全部入口脚本）
+# scipy        src/rocket.py 用 scipy.spatial.transform.Rotation 做姿态换算
+# matplotlib   训练回报曲线与推理弹道复盘（train.py、inference.py、src/rocket.py）
+# PyYAML       cfg/default.yaml 与 cfg/ablation/*.yaml 解析（import 名为 yaml）
+# tensorboard  torch.utils.tensorboard 写日志，ablation.py/tests 用 EventAccumulator 读事件文件，
+#              该包不随 torch 自动安装，缺失会在 import SummaryWriter 处报错
+
+# 无需 pytest：tests/ 只用标准库 unittest；环境为自研 2D 模型，不依赖 gym / gymnasium
